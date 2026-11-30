@@ -31,15 +31,20 @@ Passwords are stored hashed (scrypt). The server never keeps or shows a password
 | `ATLAS_SECRET` | Any long random text; hardens stored session tokens |
 | `PGSSL=require` | Only if the database insists on SSL and the address does not say so |
 
-On first start the server creates its tables and the owner account from these settings. Nothing has to be run by hand.
+On first start the server creates its tables. The owner account is then created in one of two ways:
+
+- **In the browser (simplest):** open the portal. If there is no administrator yet, it shows a one-time Set Up The Administrator screen. It asks for your name, email, a password and the portal key. Only someone who holds the key can complete it.
+- **From the settings:** set the `ATLAS_OWNER_*` and `ATLAS_DATA_KEY` values above before the first start.
+
+Only `DATABASE_URL` is required.
 
 ## Deploy On Railway
 
 1. New Project, Deploy From GitHub Repo, choose this repository.
 2. In the same project: New, Database, PostgreSQL.
-3. Open the app service, Variables, and add `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`, then the other settings from the table above.
+3. Open the app service, Variables, and add `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`.
 4. Settings, Networking, Generate Domain.
-5. Open `/api/health` on that domain. It should answer `{"ok":true}`. If something is missing it lists the setting names.
+5. Open the domain and complete the Set Up The Administrator screen.
 
 ## Deploy On Your Own Server (Node 20 Or Later)
 

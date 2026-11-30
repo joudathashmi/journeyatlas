@@ -68,13 +68,29 @@ BOOT = r'''<script id="enc" type="application/octet-stream">%(ct)s</script>
    catch(x){ btn.disabled=false; btn.textContent='Save And Open The Atlas'; if(x.status===401){ save(null); gate('Your sign-in has ended. Please sign in again.'); return } err(x.status?(x.message||'The password could not be saved.'):'The sign-in service could not be reached. Try again in a moment.') } });
   $('#gnew').focus(); }
  async function resume(){ try{ await open(await call('GET','session')) }catch(x){ save(null); gate(x.code==='not-listed'?'This email has been blocked. Ask the administrator.':x.status===401?'Your sign-in has ended. Please sign in again.':x.code==='must-change'?'Sign in again to choose your password.':'The sign-in service could not be reached. Try again in a moment.') } }
- (async()=>{ TOK=load(); if(ok&&TOK){ await resume(); return } gate() })();
+ // first run: nobody is administrator yet. Whoever holds the portal key creates the owner account here.
+ function setupForm(){ document.body.classList.add('locked'); document.title='Set Up | Sector Journey Atlas';
+  app.innerHTML='<form id="gate" autocomplete="on" novalidate><h1>Set Up The Administrator</h1><p class="gok" role="status">This atlas has no administrator yet. Create the owner account. This screen appears only once.</p><label for="sname">Full Name<input id="sname" name="name" type="text" autocomplete="name" required></label><label for="smail">Email<input id="smail" name="email" type="email" autocomplete="username" required></label><label for="spw">Password<input id="spw" name="new-password" type="password" autocomplete="new-password" required></label><label for="spw2">Password Again<input id="spw2" name="new-password-2" type="password" autocomplete="new-password" required></label><label for="skey">Portal Key<input id="skey" name="portal-key" type="password" autocomplete="off" required></label><button '+BTN+'>Create The Owner Account</button><p class="gmsg" id="gerr" role="alert"></p><p class="gmsg">Password: at least 8 characters, with a letter and a number. The portal key is the long code kept by the person who built this atlas.</p></form>';
+  $('#gate').addEventListener('submit',async e=>{ e.preventDefault(); const err=m=>{ $('#gerr').textContent=m||'' }, btn=$('#gate button[type=submit]');
+   const nm=$('#sname').value.trim(), em=$('#smail').value.trim().toLowerCase(), pw=$('#spw').value, key=$('#skey').value.trim();
+   if(!nm){ err('Enter your full name.'); return } if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err('Enter a full email address.'); return }
+   if(!pw){ err('Enter a password.'); return } if(pw!==$('#spw2').value){ err('The two passwords are not the same.'); return } if(!key){ err('Paste the portal key.'); return }
+   btn.disabled=true; btn.textContent='Setting Up'; err('');
+   try{ const j=await call('POST','setup',{email:em,full_name:nm,password:pw,key}); save(j.token); await open(j) }
+   catch(x){ btn.disabled=false; btn.textContent='Create The Owner Account'; if(x.code==='done'){ gate('The administrator is already set up. Sign in.'); return } err(x.status?(x.message||'Setup did not work.'):'The service could not be reached. Try again in a moment.') } });
+  $('#sname').focus(); }
+ (async()=>{ TOK=load(); if(ok&&TOK){ await resume(); return }
+  if(ok){ try{ const st=await call('GET','setup/status'); if(st&&st.needed){ setupForm(); return } }catch(_){ } }
+  gate() })();
 })();
 </script>''' % dict(ct=base64.b64encode(ct).decode(), api=json.dumps(API), iv=base64.b64encode(iv).decode())
 
 out = t[:a] + BOOT + t[b + len('</script>'):]
 assert '/*DATA*/' not in out and base64.b64encode(K).decode() not in out, 'plaintext leak'
 open('index.pg.html', 'w', encoding='utf-8').write(out)
+import hashlib
+os.makedirs('app/lib', exist_ok=True)
+open('app/lib/keycheck.mjs', 'w').write('// Fingerprint (SHA-256) of the portal key that matches public/index.html. Not the key itself.\nexport const KEY_SHA256 = %s;\n' % json.dumps(hashlib.sha256(base64.b64encode(K)).hexdigest()))
 
 os.makedirs('app/public', exist_ok=True)
 open('app/public/index.html', 'w', encoding='utf-8').write(out)
