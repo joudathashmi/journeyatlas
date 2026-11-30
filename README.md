@@ -1,43 +1,47 @@
 # Sector Journey Atlas
 
-Internal web tool that shows, for each sector, the steps an investor follows to set up in Saudi Arabia. Access is by email: only people on the list can sign in, and the list is managed by an administrator.
+Internal web tool that shows, for each sector, the steps an investor follows to set up in Saudi Arabia. People sign in with their email and a password. Only people on the list can sign in, and the list is managed by an administrator.
 
-This repository holds everything needed to deploy it: the portal page, a small server, and the PostgreSQL setup script.
+This repository holds everything needed to deploy it: the portal page, a small server, and the PostgreSQL setup.
 
 ## What Is Not In This Repository
 
-- **The portal key.** The journey data inside `public/index.html` is locked. The key that unlocks it is given privately by the administrator and goes into your database only. Without it the portal opens the sign-in page but shows no data.
-- **Passwords of any kind.** Database and mail settings are set on the server, never in the code.
+- **The portal key.** The journey data inside `public/index.html` is locked. The key that unlocks it is given privately by the administrator and goes into your settings only. Without it the portal opens the sign-in page but shows no data.
+- **Passwords of any kind.** Database and account settings are set on the server, never in the code.
 
 ## How It Works
 
-1. A person enters their email. The server checks the list in PostgreSQL (table `atlas_users`).
-2. If the email is listed and active, the server emails a 6-digit code (10 minutes, one use).
-3. The right code opens a 12-hour session. The server then hands the page the key that unlocks the journey data.
-4. Administrators manage the list on the Users And Access page. The owner account cannot be demoted, blocked or removed; that rule is inside the database.
+1. The administrator adds a person on the Users And Access page and gets a temporary password, shown once, to share with them privately.
+2. The person signs in with their email and that password, and must choose their own password before the atlas opens.
+3. Anyone can change their password later from inside the atlas. A forgotten password is reset by an administrator.
+4. Five wrong tries lock an account for 15 minutes. A session lasts 12 hours.
+5. The owner account cannot be demoted, blocked or removed, and only the owner can change the owner password. Those rules are enforced in the database and the server.
 
-## Deploy It
+Passwords are stored hashed (scrypt). The server never keeps or shows a password in readable form after it is created.
 
-### 1. Database
-
-1. Create a PostgreSQL database (version 13 or later).
-2. Open `db/atlas_postgres_setup.sql`, fill in the four lines marked EDIT (owner email, name, user name, and the portal key), and run the whole script once. Keep your edited copy private.
-
-### 2. Settings
-
-Set these on the server (see `.env.example`):
+## Settings
 
 | Setting | What It Is |
 |---|---|
 | `DATABASE_URL` | `postgres://user:password@host:5432/dbname` |
-| `ATLAS_SITE_URL` | The portal address, for the link in the sign-in email |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | The mail server that sends the code |
-| `ATLAS_SECRET` | Any long random text; hardens stored codes and sessions |
+| `ATLAS_OWNER_EMAIL` | Email of the permanent administrator (first start only) |
+| `ATLAS_OWNER_NAME` | Their full name (first start only) |
+| `ATLAS_OWNER_PASSWORD` | Their first password, at least 8 characters. It must be changed at first sign-in. Remove this setting afterwards. |
+| `ATLAS_DATA_KEY` | The portal key, given privately by the administrator |
+| `ATLAS_SECRET` | Any long random text; hardens stored session tokens |
 | `PGSSL=require` | Only if the database insists on SSL and the address does not say so |
 
-### 3. Run
+On first start the server creates its tables and the owner account from these settings. Nothing has to be run by hand.
 
-**On your own server (Node 20 or later):**
+## Deploy On Railway
+
+1. New Project, Deploy From GitHub Repo, choose this repository.
+2. In the same project: New, Database, PostgreSQL.
+3. Open the app service, Variables, and add `DATABASE_URL` with the value `${{Postgres.DATABASE_URL}}`, then the other settings from the table above.
+4. Settings, Networking, Generate Domain.
+5. Open `/api/health` on that domain. It should answer `{"ok":true}`. If something is missing it lists the setting names.
+
+## Deploy On Your Own Server (Node 20 Or Later)
 
 ```
 git clone https://github.com/joudathashmi/journeyatlas.git
@@ -48,11 +52,13 @@ node --env-file=.env server.mjs
 
 The portal runs on port 8080 (change with `PORT`). Put it behind HTTPS.
 
-**On Vercel or Netlify:** import this repository, add the settings above in the project or site settings, and deploy. No build step is needed. The database must accept connections from the internet.
+## Deploy On Vercel Or Netlify
 
-### 4. Check
+Import this repository, add the settings above, and deploy. No build step is needed. The database must accept connections from the internet.
 
-Open `/api/health`. It should answer `{"ok":true,"mail":true}`. Then sign in with the owner email.
+## Setting Up The Database By Hand (Optional)
+
+If you prefer not to give the server the first-start settings, fill in the five lines marked EDIT in `db/atlas_postgres_setup.sql` and run it once on the database.
 
 ## What Is Where
 
@@ -60,12 +66,12 @@ Open `/api/health`. It should answer `{"ok":true,"mail":true}`. Then sign in wit
 |---|---|
 | `public/index.html` | The portal page, with the journey data locked inside |
 | `lib/atlas_api.mjs` | The sign-in and user list service |
-| `server.mjs` | Runs the page and the service on your own server |
+| `server.mjs`, `railway.json` | Runs the page and the service on a server or on Railway |
 | `api/index.js`, `vercel.json` | The same service on Vercel |
 | `netlify/functions/api.mjs`, `netlify.toml` | The same service on Netlify |
-| `db/atlas_postgres_setup.sql` | Tables, owner rules and the first administrator |
+| `db/atlas_postgres_setup.sql` | Tables, owner rules and the first administrator, for manual setup |
 | `source/` | The page source and build script. Rebuilding the page needs the data file and the key, which are kept by the administrator. |
 
 ## Tables
 
-`atlas_users` (the list), `atlas_secret` (the key), `atlas_codes` (hashed one-time codes), `atlas_sessions` (hashed session tokens), `atlas_audit` (who changed what, and sign-ins).
+`atlas_users` (the list), `atlas_passwords` (hashed passwords), `atlas_secret` (the key), `atlas_sessions` (hashed session tokens), `atlas_audit` (who changed what, and sign-ins).

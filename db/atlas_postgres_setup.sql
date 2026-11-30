@@ -1,7 +1,7 @@
 -- Sector Journey Atlas: access control setup for PostgreSQL
 -- Run this whole script once on your PostgreSQL database (psql, pgAdmin or DBeaver). It is safe to run again.
--- It creates the user list, the sign-in tables, the owner rules and the key that unlocks the portal data.
--- BEFORE YOU RUN IT: put your own details and the portal key in the four lines marked EDIT near the end.
+-- It creates the user list, the password and session tables, the owner rules and the key that unlocks the portal data.
+-- BEFORE YOU RUN IT: put your own details and the portal key in the five lines marked EDIT near the end.
 -- The key is not stored in this repository. Once you add it, keep your edited copy private.
 
 -- 1. Tables ------------------------------------------------------------------
@@ -29,14 +29,16 @@ create table if not exists atlas_secret (
   k   text not null
 );
 
--- One-time sign-in codes (stored hashed, short lived).
-create table if not exists atlas_codes (
-  email       text primary key references atlas_users(email) on delete cascade on update cascade,
-  code_hash   text not null,
-  sent_at     timestamptz not null default now(),
-  expires_at  timestamptz not null,
-  attempts    int not null default 0
+-- Passwords, stored hashed. A temporary password must be changed at first sign-in.
+create table if not exists atlas_passwords (
+  email         text primary key references atlas_users(email) on delete cascade on update cascade,
+  pw_hash       text not null,
+  must_change   boolean not null default true,
+  changed_at    timestamptz not null default now(),
+  failed        int not null default 0,
+  locked_until  timestamptz
 );
+drop table if exists atlas_codes;
 
 -- Signed-in sessions (the token is stored hashed).
 create table if not exists atlas_sessions (
@@ -98,13 +100,12 @@ drop trigger if exists atlas_users_guard on atlas_users;
 create trigger atlas_users_guard before insert or update or delete on atlas_users
 for each row execute function atlas_users_guard();
 
--- A blocked user loses every open session and any unused code at once.
+-- A blocked user loses every open session at once.
 create or replace function atlas_users_after() returns trigger
 language plpgsql as $$
 begin
   if not new.active then
     delete from atlas_sessions where email = new.email;
-    delete from atlas_codes where email = new.email;
   end if;
   return null;
 end $$;
@@ -115,13 +116,18 @@ for each row execute function atlas_users_after();
 -- 3. The data key and the owner account ------------------------------------------
 do $$
 declare
+  salt text := replace(gen_random_uuid()::text, '-', '');
   owner_email text := 'PUT-YOUR-EMAIL-HERE';        -- EDIT: your email, lower case
   owner_name  text := 'Your Full Name';             -- EDIT: your name
   owner_user  text := 'admin';                      -- EDIT: your user name
+  owner_pass  text := 'PUT-A-TEMPORARY-PASSWORD';   -- EDIT: your first password; you choose a new one at first sign-in
   data_key    text := 'PUT-THE-KEY-HERE';           -- EDIT: the portal key, given to you privately by the administrator
 begin
   if owner_email = 'PUT-YOUR-EMAIL-HERE' then
-    raise exception 'Edit the four lines marked EDIT in section 3 before running this script.';
+    raise exception 'Edit the five lines marked EDIT in section 3 before running this script.';
+  end if;
+  if owner_pass like 'PUT-%' or length(owner_pass) < 8 then
+    raise exception 'Put a first password of at least 8 characters in the line marked EDIT.';
   end if;
   if data_key like 'PUT-%' or length(data_key) < 40 then
     raise exception 'Put the portal key in the line marked EDIT. Ask the administrator for it.';
@@ -132,6 +138,11 @@ begin
     values (lower(owner_email), owner_name, owner_user, 'admin', true, true, 'setup')
     on conflict (email) do update set role = 'admin', active = true, is_owner = true;
   end if;
+  -- The owner password is set only when the owner has none yet. Running the script again never overwrites it.
+  insert into atlas_passwords (email, pw_hash, must_change)
+  select email, 'sha256$' || salt || '$' || encode(sha256(convert_to(salt || owner_pass, 'UTF8')), 'hex'), true
+  from atlas_users where is_owner
+  on conflict (email) do nothing;
 end $$;
 
 -- Done. Check the result:

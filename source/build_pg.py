@@ -38,37 +38,37 @@ BOOT = r'''<script id="enc" type="application/octet-stream">%(ct)s</script>
  // the Users page asks for 'atlas_users?...': map that onto the service
  async function api(method,path,body){ const m=/email=eq\.([^&]+)/.exec(path||''); return call(method,'users'+(m?'?email='+m[1]:''),method==='GET'||method==='DELETE'?undefined:body) }
  async function signOut(){ try{ if(TOK) await call('POST','auth/logout',{}) }catch(_){ } save(null); location.hash='#home'; location.reload() }
+ async function setPassword(cur,nw){ return call('POST','auth/password',{current:cur,new:nw}) }
  async function open(j){ const key=await crypto.subtle.importKey('raw',b64(j.k),{name:'AES-GCM'},false,['decrypt']);
    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(IV)},key,b64(document.getElementById('enc').textContent));
    const txt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-   window.__ATLAS_USER=j.me.username; window.ATLAS_AUTH={me:j.me,api,signOut};
+   window.__ATLAS_USER=j.me.username; window.ATLAS_AUTH={me:j.me,api,signOut,setPassword};
    const s=document.createElement('script'); s.textContent=txt; document.body.appendChild(s) }
  const BTN='class="btn" type="submit" style="background:var(--green);border-color:var(--green);color:#fff;font-weight:600;min-height:44px"';
  function gate(note){ document.body.classList.add('locked'); document.title='Sign In | Sector Journey Atlas';
-  app.innerHTML='<form id="gate" autocomplete="on" novalidate><h1>Sign In</h1><p>Enter your work email. If it is on the access list, we will email you a sign-in code.</p><label for="gmail">Email<input id="gmail" name="email" type="email" autocomplete="email" required></label><button '+BTN+'>Send Sign-In Code</button><p class="gmsg" id="gerr" role="alert"></p><p class="gmsg">Access is given by the administrator. There is no password.</p></form>';
+  app.innerHTML='<form id="gate" autocomplete="on" novalidate><h1>Sign In</h1><p>Use your email and your password.</p><label for="gmail">Email<input id="gmail" name="email" type="email" autocomplete="username" required></label><label for="gpw">Password<input id="gpw" name="password" type="password" autocomplete="current-password" required></label><button '+BTN+'>Sign In</button><p class="gmsg" id="gerr" role="alert"></p><p class="gmsg">Access is given by the administrator. If you forgot your password, ask the administrator to reset it.</p></form>';
   const err=m=>{ $('#gerr').textContent=m||'' }; if(note) err(note);
   if(!ok){ err('This browser is too old to open the atlas. Please update it and try again.'); return }
-  $('#gate').addEventListener('submit',async e=>{ e.preventDefault(); const em=$('#gmail').value.trim().toLowerCase(), btn=$('#gate button[type=submit]');
+  $('#gate').addEventListener('submit',async e=>{ e.preventDefault(); const em=$('#gmail').value.trim().toLowerCase(), pw=$('#gpw').value, btn=$('#gate button[type=submit]');
    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ err('Enter a full email address, for example name@organisation.sa.'); return }
+   if(!pw){ err('Enter your password.'); return }
    btn.disabled=true; btn.textContent='Checking'; err('');
-   try{ await call('POST','auth/request',{email:em}); sent(em) }
-   catch(x){ btn.disabled=false; btn.textContent='Send Sign-In Code';
-     err(x.code==='not-listed'?'This email is not on the access list. Ask the administrator to add you.':x.code==='wait'?'A code was sent a moment ago. Check your email, or wait a minute and try again.':x.code==='no-mail'?'The email service is not set up yet. Tell the administrator.':x.status?'The sign-in email could not be sent. Try again in a moment.':'The sign-in service could not be reached. Check your connection and try again.') } });
+   try{ const j=await call('POST','auth/login',{email:em,password:pw}); save(j.token); if(j.must_change){ first(em,pw); return } await open(j) }
+   catch(x){ save(null); btn.disabled=false; btn.textContent='Sign In'; $('#gpw').value='';
+     err(x.code==='bad-login'?'The email or the password is not right. Check both and try again.':x.code==='locked'?x.message:x.status?'Sign-in is not working right now. Try again in a moment.':'The sign-in service could not be reached. Check your connection and try again.') } });
   $('#gmail').focus(); }
- function sent(em){ app.innerHTML='<form id="gate" autocomplete="off" novalidate><h1>Check Your Email</h1><p class="gok" role="status">We sent a 6-digit code to <b></b>. It works for 10 minutes.</p><label for="gcode">Code from the email<input id="gcode" class="gcode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label><button '+BTN+'>Sign In</button><p class="gmsg" id="gerr" role="alert"></p><button type="button" class="glink" id="gback">Use a different email</button></form>';
-  $('#gate .gok b').textContent=em; $('#gback').onclick=()=>gate();
-  $('#gate').addEventListener('submit',async e=>{ e.preventDefault(); const code=$('#gcode').value.replace(/\D+/g,''), btn=$('#gate button[type=submit]'); if(code.length!==6){ $('#gerr').textContent='Enter the 6-digit code from the email.'; return }
-   btn.disabled=true; btn.textContent='Opening';
-   try{ await verify(em,code) }
-   catch(x){ btn.disabled=false; btn.textContent='Sign In'; $('#gerr').textContent='That code did not work. It may have expired or been used. Check it, or go back and ask for a new one.'; } });
-  $('#gcode').focus(); }
- async function verify(em,code){ const j=await call('POST','auth/verify',{email:em,code}); save(j.token); await open(j) }
- async function resume(){ try{ await open(await call('GET','session')) }catch(x){ save(null); gate(x.code==='not-listed'?'This email is not on the access list, or it has been blocked. Ask the administrator.':x.status===401?'Your sign-in has ended. Please sign in again.':'The sign-in service could not be reached. Try again in a moment.') } }
- (async()=>{ const m=/^#signin=([^:]+):(\d{6})$/.exec(location.hash);
-  if(m){ history.replaceState(null,'',location.pathname+'#home');
-    if(ok){ try{ await verify(decodeURIComponent(m[1]).toLowerCase(),m[2]); return }catch(_){ gate('That sign-in link did not work. It may have expired or been used. Ask for a new code.'); return } } }
-  TOK=load(); if(ok&&TOK){ await resume(); return }
-  gate() })();
+ // first sign-in with a temporary password: the person must choose their own before the atlas opens
+ function first(em,cur){ document.title='Choose Your Password | Sector Journey Atlas';
+  app.innerHTML='<form id="gate" autocomplete="on" novalidate><h1>Choose Your Password</h1><p class="gok" role="status">You signed in with a temporary password. Choose your own to continue.</p><input type="text" name="username" autocomplete="username" hidden><label for="gnew">New Password<input id="gnew" name="new-password" type="password" autocomplete="new-password" required></label><label for="gnew2">New Password Again<input id="gnew2" name="new-password-2" type="password" autocomplete="new-password" required></label><button '+BTN+'>Save And Open The Atlas</button><p class="gmsg" id="gerr" role="alert"></p><p class="gmsg">Use at least 8 characters, with a letter and a number.</p><button type="button" class="glink" id="gback">Sign in as someone else</button></form>';
+  $('#gate [name=username]').value=em; $('#gback').onclick=()=>{ call('POST','auth/logout',{}).catch(()=>{}); save(null); gate() };
+  $('#gate').addEventListener('submit',async e=>{ e.preventDefault(); const nw=$('#gnew').value, btn=$('#gate button[type=submit]'), err=m=>{ $('#gerr').textContent=m||'' };
+   if(!nw){ err('Enter a new password.'); return } if(nw!==$('#gnew2').value){ err('The two passwords are not the same.'); return }
+   btn.disabled=true; btn.textContent='Saving'; err('');
+   try{ await open(await setPassword(cur,nw)) }
+   catch(x){ btn.disabled=false; btn.textContent='Save And Open The Atlas'; if(x.status===401){ save(null); gate('Your sign-in has ended. Please sign in again.'); return } err(x.status?(x.message||'The password could not be saved.'):'The sign-in service could not be reached. Try again in a moment.') } });
+  $('#gnew').focus(); }
+ async function resume(){ try{ await open(await call('GET','session')) }catch(x){ save(null); gate(x.code==='not-listed'?'This email has been blocked. Ask the administrator.':x.status===401?'Your sign-in has ended. Please sign in again.':x.code==='must-change'?'Sign in again to choose your password.':'The sign-in service could not be reached. Try again in a moment.') } }
+ (async()=>{ TOK=load(); if(ok&&TOK){ await resume(); return } gate() })();
 })();
 </script>''' % dict(ct=base64.b64encode(ct).decode(), api=json.dumps(API), iv=base64.b64encode(iv).decode())
 
