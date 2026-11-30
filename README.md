@@ -48,7 +48,7 @@ node --env-file=.env server.mjs
 
 The portal runs on port 8080 (change with `PORT`). Put it behind HTTPS.
 
-**On Vercel:** import this repository, add the settings above in the project settings, and deploy. No build step is needed.
+**On Vercel or Netlify:** import this repository, add the settings above in the project or site settings, and deploy. No build step is needed. The database must accept connections from the internet.
 
 ### 4. Check
 
@@ -62,6 +62,7 @@ Open `/api/health`. It should answer `{"ok":true,"mail":true}`. Then sign in wit
 | `lib/atlas_api.mjs` | The sign-in and user list service |
 | `server.mjs` | Runs the page and the service on your own server |
 | `api/index.js`, `vercel.json` | The same service on Vercel |
+| `netlify/functions/api.mjs`, `netlify.toml` | The same service on Netlify |
 | `db/atlas_postgres_setup.sql` | Tables, owner rules and the first administrator |
 | `source/` | The page source and build script. Rebuilding the page needs the data file and the key, which are kept by the administrator. |
 
