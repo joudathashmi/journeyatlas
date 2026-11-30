@@ -1,0 +1,8 @@
+node_modules
+.env
+.env.*
+.atlas_key
+data2.json
+*.private.sql
+.vercel
+!.env.example
