@@ -366,6 +366,16 @@ h2 .sech::after{content:"";margin-left:auto;width:9px;height:9px;border-right:2p
 .uops{white-space:nowrap}.uops .btn{margin-right:6px}
 #gate .gcode{letter-spacing:.3em;font-size:20px;text-align:center}#gate .glink{background:none;border:0;padding:0;color:var(--green);text-decoration:underline;font:inherit;font-size:12.5px;cursor:pointer;align-self:flex-start;min-height:28px}
 #gate .gok{background:var(--green-soft);border-left:4px solid var(--green);padding:9px 12px;border-radius:4px;color:var(--ink);font-size:13.5px}
+
+/* responsive safety: nothing may be wider than the screen */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+header.top,.navrow{min-width:0;max-width:100%}
+.navrow select{min-width:0;max-width:100%}
+img,svg,video,canvas{max-width:100%}
+@media (max-width:720px){.navrow select{width:100%;flex:1 1 100%}}
+@media (max-width:400px){.wrap{padding-left:12px;padding-right:12px}#gate{padding:20px;margin-top:5vh}#gate h1{font-size:26px}}
+@media (min-width:1800px){.wrap{max-width:1480px}}
+@media (min-width:2400px){.wrap{max-width:1680px}html{font-size:17px}}
 </style>
 </head>
 <body class="locked">
