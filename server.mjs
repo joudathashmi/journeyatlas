@@ -10,6 +10,7 @@ const HEAD = JSON.parse(fs.readFileSync(path.join(here, 'vercel.json'), 'utf8'))
 http.createServer(async (req, res) => {
   try {
     for (const h of HEAD) res.setHeader(h.key, h.value);
+    if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'http' && req.url !== '/healthz') { res.statusCode = 308; res.setHeader('Location', 'https://' + String(req.headers.host || '') + req.url); return res.end() }
     if (req.url.startsWith('/api/')) return await nodeHandler(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end() }
     const p = req.url.split('?')[0];

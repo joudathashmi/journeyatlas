@@ -6,7 +6,7 @@ This repository holds everything needed to deploy it: the portal page, a small s
 
 ## What Is Not In This Repository
 
-- **The portal key.** The journey data inside `public/index.html` is locked. The key that unlocks it is given privately by the administrator and goes into your settings only. Without it the portal opens the sign-in page but shows no data.
+- **The portal key.** The journey data is stored encrypted in `lib/atlas_enc.mjs`. The key that unlocks it is given privately by the administrator and is kept only in your database. Without it the portal opens the sign-in page but shows no data.
 - **Passwords of any kind.** Database and account settings are set on the server, never in the code.
 
 ## How It Works
@@ -19,6 +19,19 @@ This repository holds everything needed to deploy it: the portal page, a small s
 
 Passwords are stored hashed (scrypt). The server never keeps or shows a password in readable form after it is created.
 
+## Security Measures
+
+- **The key never leaves the server.** The server decrypts the journey data and sends it only to a signed-in, active user. The public page contains no data.
+- **Sessions** travel in a cookie that page scripts cannot read (HttpOnly, SameSite=Strict, Secure over HTTPS). They end after 12 hours, or after 2 hours without use, and at once when a user is blocked, removed or reset.
+- **Requests** are accepted only from the atlas page itself (custom header, origin check), which blocks cross-site request forgery.
+- **Guessing is slowed:** 5 wrong tries lock an account for 15 minutes, and 20 failed tries from one network address block that address for 15 minutes.
+- **Passwords:** at least 10 characters with a letter and a number; common and easy patterns are refused. A temporary password lasts 7 days.
+- **Transport and browser rules:** HTTP is redirected to HTTPS, with HSTS, a content security policy, and no framing by other sites.
+- **Audit:** sign-ins, refusals (with network address) and every change to the user list are recorded in `atlas_audit`.
+- **Database:** every query uses parameters; the owner rules are enforced by a trigger.
+
+Known limits: there is no second factor (such as a code from a phone app), and the page still allows inline scripts in its content security policy. Run it only over HTTPS, give the server a database account that owns only this database, and keep backups.
+
 ## Settings
 
 | Setting | What It Is |
@@ -27,13 +40,14 @@ Passwords are stored hashed (scrypt). The server never keeps or shows a password
 | `ATLAS_OWNER_EMAIL` | Email of the permanent administrator (first start only) |
 | `ATLAS_OWNER_NAME` | Their full name (first start only) |
 | `ATLAS_OWNER_PASSWORD` | Their first password, at least 8 characters. It must be changed at first sign-in. Remove this setting afterwards. |
+| `ATLAS_IP_LIMIT` | Failed tries allowed per network address in 15 minutes (default 20) |
 | `ATLAS_DATA_KEY` | The portal key, given privately by the administrator |
 | `ATLAS_SECRET` | Any long random text; hardens stored session tokens |
 | `PGSSL=require` | Only if the database insists on SSL and the address does not say so |
 
 On first start the server creates its tables. The owner account is then created in one of two ways:
 
-- **In the browser (simplest):** open the portal. If there is no administrator yet, it shows a one-time Set Up The Administrator screen. It asks for your name, email, a password and the portal key. Only someone who holds the key can complete it.
+- **In the browser (simplest):** open the portal. If there is no administrator yet, it shows a one-time Set Up The Administrator screen. It asks for your name, email, a password (at least 10 characters) and the portal key. Only someone who holds the key can complete it.
 - **From the settings:** set the `ATLAS_OWNER_*` and `ATLAS_DATA_KEY` values above before the first start.
 
 Only `DATABASE_URL` is required.
@@ -69,13 +83,14 @@ If you prefer not to give the server the first-start settings, fill in the five 
 
 | Path | What It Is |
 |---|---|
-| `public/index.html` | The portal page, with the journey data locked inside |
+| `public/index.html` | The sign-in page shell. It contains no journey data |
+| `lib/atlas_enc.mjs` | The journey data and app code, encrypted |
 | `lib/atlas_api.mjs` | The sign-in and user list service |
 | `server.mjs`, `railway.json` | Runs the page and the service on a server or on Railway |
 | `api/index.js`, `vercel.json` | The same service on Vercel |
 | `netlify/functions/api.mjs`, `netlify.toml` | The same service on Netlify |
 | `db/atlas_postgres_setup.sql` | Tables, owner rules and the first administrator, for manual setup |
-| `source/` | The page source and build script. Rebuilding the page needs the data file and the key, which are kept by the administrator. |
+| `source/` | The page source and build script. Rebuilding needs the data file and the key, which are kept by the administrator. |
 
 ## Tables
 

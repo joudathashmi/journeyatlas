@@ -957,7 +957,7 @@ function usersPaint(){ const b=$('#ubody'); if(!b) return; const act=USERS.filte
          if(op==='del2'){ await AUTH.api('DELETE','atlas_users?email=eq.'+encodeURIComponent(em)); say(u.full_name+' was removed from the list.'); UDEL=null }
          if(op==='rst2'){ const r=await AUTH.api('PATCH','atlas_users?email=eq.'+encodeURIComponent(em),{reset_password:true}); URST=null; const tp=r&&r[0]&&r[0].temp_password; say('The password for '+u.full_name+' was reset.'); UPW=tp?{name:u.full_name,email:u.email,pw:tp}:null }
          await usersLoad() }catch(err){ fail(err); UMSG=UERR; } usersPaint() }) }
-function pwView(){ app.innerHTML=`<h1>Change Password</h1><p class="sub">Choose a new password for ${esc(AUTH.me.email)}. Use at least 8 characters, with a letter and a number. You will stay signed in here and be signed out everywhere else.</p>
+function pwView(){ app.innerHTML=`<h1>Change Password</h1><p class="sub">Choose a new password for ${esc(AUTH.me.email)}. Use at least 10 characters, with a letter and a number. You will stay signed in here and be signed out everywhere else.</p>
   <form class="uform panel pwform" id="pwform" novalidate><div class="ugrid"><label>Current Password<input name="cur" type="password" autocomplete="current-password" required></label><label>New Password<input name="nw" type="password" autocomplete="new-password" required></label><label>New Password Again<input name="nw2" type="password" autocomplete="new-password" required></label></div>
   <p class="uerr" id="pwerr" role="alert"></p><p class="umsg" id="pwok" role="status" hidden></p><div class="uact"><button class="btn usave" type="submit">Change Password</button></div></form>`;
   const f=$('#pwform'), er=m=>{ $('#pwerr').textContent=m||'' };
