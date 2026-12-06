@@ -41,6 +41,7 @@ Known limits: there is no second factor (such as a code from a phone app), and t
 | `ATLAS_OWNER_NAME` | Their full name (first start only) |
 | `ATLAS_OWNER_PASSWORD` | Their first password, at least 8 characters. It must be changed at first sign-in. Remove this setting afterwards. |
 | `ATLAS_OWNER_RECOVERY` | If the owner forgets the password: set this to any new word and restart. The owner password is cleared once, the owner email is written to the server log, and the site shows the setup screen again, where a new password is set with the portal key. |
+| `ATLAS_OWNER_TEMP_LOGIN` | Simpler recovery: set this to any new word and restart. Once per word, the server log shows the owner email and a new temporary password, which must be changed at first sign-in. Anyone who can read the server log can use it, so remove the log access of people who should not. |
 | `ATLAS_IP_LIMIT` | Failed tries allowed per network address in 15 minutes (default 20) |
 | `ATLAS_DATA_KEY` | The portal key, given privately by the administrator |
 | `ATLAS_SECRET` | Any long random text; hardens stored session tokens |
