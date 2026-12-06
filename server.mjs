@@ -6,11 +6,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nodeHandler } from './lib/atlas_api.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
+const FORCE_HTTPS = process.env.ATLAS_FORCE_HTTPS === '1' || (process.env.ATLAS_FORCE_HTTPS !== '0' && !!process.env.RAILWAY_ENVIRONMENT_NAME);
 const HEAD = JSON.parse(fs.readFileSync(path.join(here, 'vercel.json'), 'utf8')).headers[0].headers;
 http.createServer(async (req, res) => {
   try {
-    for (const h of HEAD) res.setHeader(h.key, h.value);
-    if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'http' && req.url !== '/healthz') { res.statusCode = 308; res.setHeader('Location', 'https://' + String(req.headers.host || '') + req.url); return res.end() }
+    const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    // HSTS only over HTTPS; the HTTP to HTTPS redirect only where HTTPS is known to exist (Railway, or ATLAS_FORCE_HTTPS=1)
+    for (const h of HEAD) if (h.key !== 'Strict-Transport-Security' || proto === 'https') res.setHeader(h.key, h.value);
+    if (FORCE_HTTPS && proto === 'http' && req.url !== '/healthz') { res.statusCode = 308; res.setHeader('Location', 'https://' + String(req.headers.host || '') + req.url); return res.end() }
     if (req.url.startsWith('/api/')) return await nodeHandler(req, res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end() }
     const p = req.url.split('?')[0];
@@ -19,4 +22,5 @@ http.createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache');
     fs.createReadStream(path.join(here, 'public', 'index.html')).pipe(res);
   } catch (e) { res.statusCode = 500; res.end('Server error') }
-}).listen(+process.env.PORT || 8080, process.env.ATLAS_HOST || '0.0.0.0', () => console.log('Sector Journey Atlas running on port ' + (+process.env.PORT || 8080)));
+}).listen(+process.env.PORT || 8080, process.env.ATLAS_HOST || '0.0.0.0', () => console.log('Sector Journey Atlas running on port ' + (+process.env.PORT || 8080) + (process.env.DATABASE_URL ? '' : '  WARNING: DATABASE_URL is not set, sign-in will not work')));
+process.on('unhandledRejection', e => console.error('error', String(e && e.message).slice(0, 300)));

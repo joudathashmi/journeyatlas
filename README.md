@@ -72,6 +72,13 @@ node --env-file=.env server.mjs
 
 The portal runs on port 8080 (change with `PORT`). Put it behind HTTPS.
 
+## If The Page Shows Nothing
+
+1. Open `/api/health` on the same address. No answer means the server program is not running. Start it with `node --env-file=.env server.mjs` and read what it prints. Node 20.6 or later is needed for `--env-file`.
+2. Open the address in a current Chrome, Edge, Firefox or Safari. In Edge, the page must not be in Internet Explorer mode (common for intranet addresses).
+3. Do not copy `public/index.html` onto a plain web server (IIS, nginx, Apache) by itself. The Node server must serve it, or the web server must forward both `/` and `/api/` to it.
+4. Behind a reverse proxy without HTTPS, nothing extra is needed. The redirect to HTTPS is on only on Railway, or when `ATLAS_FORCE_HTTPS=1` is set.
+
 ## Deploy On Vercel Or Netlify
 
 Import this repository, add the settings above, and deploy. No build step is needed. The database must accept connections from the internet.

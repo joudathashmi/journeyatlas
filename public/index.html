@@ -392,6 +392,16 @@ img,svg,video,canvas{max-width:100%}
 </div>
 <div id="toast" role="status" hidden></div>
 <script>
+/* If the page cannot start (very old browser, Internet Explorer mode, scripts blocked), say so instead of staying blank. */
+(function(){ var a=document.getElementById('app'); if(!a) return;
+ a.innerHTML='<div id="boot" style="max-width:560px;margin:8vh auto;padding:0 16px;font-size:16px;line-height:1.5"><h1 style="font-size:26px;margin:0 0 8px">Sector Journey Atlas</h1><p id="bootmsg">Loading the sign-in page.</p></div>';
+ window.__bootFail=function(m){ var p=document.getElementById('bootmsg'); if(p) p.innerHTML=m };
+ window.onerror=function(msg){ window.__bootFail('This page could not start in this browser.<br><br>Open it in a current Chrome, Edge, Firefox or Safari. In Edge, make sure the page is <b>not</b> in Internet Explorer mode.<br><br><small>Detail: '+String(msg).slice(0,160)+'</small>') };
+ setTimeout(function(){ if(document.getElementById('boot')) window.__bootFail('The sign-in page is taking too long to start.<br><br>1. Use a current Chrome, Edge, Firefox or Safari (not Internet Explorer mode).<br>2. Open <b>/api/health</b> on this address. If that does not answer, the server program is not running: start it with <b>node server.mjs</b>.') },7000);
+})();
+</script>
+<noscript><p style="max-width:560px;margin:8vh auto;padding:0 16px">Sector Journey Atlas needs JavaScript. Turn it on in the browser and reload.</p></noscript>
+<script>
 (()=>{ const API="/api", app=document.getElementById('app'), $=s=>document.querySelector(s);
  const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  const ok=!!window.fetch;
@@ -446,10 +456,11 @@ img,svg,video,canvas{max-width:100%}
    catch(x){ btn.disabled=false; btn.textContent='Create The Owner Account'; if(x.code==='done'){ gate('The administrator is already set up. Sign in.'); return } err(x.status?(x.message||'Setup did not work.'):'The service could not be reached. Try again in a moment.') } });
   if(rec){ $('#gate h1').textContent='Set A New Administrator Password'; $('#gate .gok').textContent='The administrator password was cleared. Set a new one with the portal key. Your email and your user list are unchanged.'; for(const id of ['sname','smail']){ const l=$('#'+id).closest('label'); if(l) l.hidden=true } $('#gate button[type=submit]').textContent='Save And Open The Atlas'; $('#spw').focus(); return }
   $('#sname').focus(); }
+ let apiDown=0; const down=x=>{ if(!x.status||x.status===404||x.status>=500) apiDown++ };
  (async()=>{ if(!ok){ gate(); return }
-  try{ await open(await call('GET','session')); return }catch(x){ if(x.code==='not-listed'){ gate('This email has been blocked. Ask the administrator.'); return } if(x.code==='must-change'){ gate('Sign in again to choose your password.'); return } }
-  try{ const st=await call('GET','setup/status'); if(st&&st.needed){ setupForm(!!st.recovery); return } }catch(_){ }
-  gate() })();
+  try{ await open(await call('GET','session')); return }catch(x){ down(x); if(x.code==='not-listed'){ gate('This email has been blocked. Ask the administrator.'); return } if(x.code==='must-change'){ gate('Sign in again to choose your password.'); return } }
+  try{ const st=await call('GET','setup/status'); if(st&&st.needed){ setupForm(!!st.recovery); return } }catch(x){ down(x) }
+  gate(apiDown>=2?'The page loaded, but the sign-in service at /api did not answer. The server program (node server.mjs) must be running and connected to the database. Open /api/health to check.':'') })().catch(e=>{ if(window.__bootFail) window.__bootFail('The page could not start. Detail: '+String(e&&e.message).slice(0,160)) });
 })();
 </script>
 </body>
