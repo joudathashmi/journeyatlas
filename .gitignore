@@ -6,3 +6,4 @@ data2.json
 *.private.sql
 .vercel
 !.env.example
+.localdb

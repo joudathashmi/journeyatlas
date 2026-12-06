@@ -53,6 +53,21 @@ On first start the server creates its tables. The owner account is then created 
 
 Only `DATABASE_URL` is required.
 
+## Run It On Your Own Computer (Simplest)
+
+Needs only Node 20 or later. No PostgreSQL install and no settings: it starts its own private database, kept in the `.localdb` folder.
+
+```
+git clone https://github.com/joudathashmi/journeyatlas.git
+cd journeyatlas
+npm install
+npm run local
+```
+
+Then open http://localhost:8080 and complete the Set Up The Administrator screen. On a Mac you can instead double-click `Start Atlas.command`; on Windows, `Start Atlas.bat`.
+
+This mode answers only on the same computer. To let others on the network open it, start it with `ATLAS_HOST=0.0.0.0 npm run local`.
+
 ## Deploy On Railway
 
 1. New Project, Deploy From GitHub Repo, choose this repository.

@@ -6,3 +6,7 @@ README.md
 netlify
 netlify.toml
 railway.json
+.localdb
+local.mjs
+Start Atlas.command
+Start Atlas.bat
