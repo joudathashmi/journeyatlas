@@ -4,8 +4,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { nodeHandler } from './lib/atlas_api.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
+// Read settings from a .env file in this folder, if there is one. Real environment variables win.
+(function loadEnv() { try { for (const line of fs.readFileSync(path.join(here, '.env'), 'utf8').split(/\r?\n/)) { const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line); if (!m || line.trim().startsWith('#')) continue; let v = m[2].trim(); if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1); if (process.env[m[1]] === undefined) process.env[m[1]] = v } } catch (_) { } })();
+const { nodeHandler } = await import('./lib/atlas_api.mjs');
 const FORCE_HTTPS = process.env.ATLAS_FORCE_HTTPS === '1' || (process.env.ATLAS_FORCE_HTTPS !== '0' && !!process.env.RAILWAY_ENVIRONMENT_NAME);
 const HEAD = JSON.parse(fs.readFileSync(path.join(here, 'vercel.json'), 'utf8')).headers[0].headers;
 http.createServer(async (req, res) => {

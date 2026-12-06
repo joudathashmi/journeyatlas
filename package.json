@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "check": "node check.mjs",
     "local": "node local.mjs"
   },
   "engines": {

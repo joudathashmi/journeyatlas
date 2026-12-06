@@ -1,0 +1,20 @@
+# Linux service file (systemd). Keeps the atlas running and restarts it after a reboot.
+# 1. Change User and the two paths below to match your server.
+# 2. sudo cp deploy/journeyatlas.service /etc/systemd/system/
+# 3. sudo systemctl daemon-reload && sudo systemctl enable --now journeyatlas
+# 4. Logs: sudo journalctl -u journeyatlas -f
+[Unit]
+Description=Sector Journey Atlas
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=atlas
+WorkingDirectory=/opt/journeyatlas
+ExecStart=/usr/bin/node server.mjs
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

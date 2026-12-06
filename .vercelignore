@@ -10,3 +10,5 @@ railway.json
 local.mjs
 Start Atlas.command
 Start Atlas.bat
+check.mjs
+deploy
